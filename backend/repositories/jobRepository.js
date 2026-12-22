@@ -93,9 +93,37 @@ const closeJob = async (jobId) => {
   return data;
 };
 
+/**
+ * Get Open Jobs (for candidates)
+ */
+const getOpenJobs = async ({ search, location, employment_type } = {}) => {
+  let query = supabase
+    .from("jobs")
+    .select("*")
+    .eq("status", "Open")
+    .order("created_at", { ascending: false });
+
+  if (location) {
+    query = query.ilike("location", `%${location}%`);
+  }
+  if (employment_type) {
+    query = query.eq("employment_type", employment_type);
+  }
+  if (search) {
+    query = query.or(
+      `title.ilike.%${search}%,department.ilike.%${search}%,description.ilike.%${search}%`
+    );
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data;
+};
+
 module.exports = {
   createJob,
   getAllJobsByRecruiter,
+  getOpenJobs,
   getJobById,
   updateJob,
   closeJob,

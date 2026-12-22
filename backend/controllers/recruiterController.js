@@ -58,7 +58,18 @@ const getCandidateById = async (req, res) => {
   }
 };
 
+const getAnalytics = async (req, res) => {
+  try {
+    const data = await recruiterService.getAnalytics(req.user.id);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    console.error("Get Analytics Error:", error);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
 module.exports = {
   getAllCandidates,
   getCandidateById,
+  getAnalytics,
 };

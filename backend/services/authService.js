@@ -6,9 +6,10 @@ const generateToken = require("../utils/generateToken");
 // Register User
 // ==========================
 const registerUser = async ({ name, email, password, role }) => {
-  // Check if email already exists
-  const existingUser = await authRepository.findUserByEmail(email);
+  const normalizedEmail = String(email || "").trim().toLowerCase();
 
+  // Check if email already exists
+  const existingUser = await authRepository.findUserByEmail(normalizedEmail);
   if (existingUser) {
     throw new Error("Email already exists");
   }
@@ -18,8 +19,8 @@ const registerUser = async ({ name, email, password, role }) => {
 
   // Create user object
   const newUser = {
-    name,
-    email,
+    name: String(name || "").trim(),
+    email: normalizedEmail,
     password: hashedPassword,
     role,
   };
@@ -27,27 +28,30 @@ const registerUser = async ({ name, email, password, role }) => {
   // Save user
   const user = await authRepository.createUser(newUser);
 
-  // Automatically create candidate profile
+  // Automatically create candidate or interviewer profile
   if (user.role === "candidate") {
     await authRepository.createCandidateProfile(user.id);
+  } else if (user.role === "interviewer") {
+    await authRepository.createInterviewerProfile(user.id);
   }
 
   return user;
 };
+
 // ==========================
 // Login User
 // ==========================
 const loginUser = async ({ email, password }) => {
-  // Find user by email
-  const user = await authRepository.findUserByEmail(email);
+  const normalizedEmail = String(email || "").trim().toLowerCase();
 
+  // Find user by email
+  const user = await authRepository.findUserByEmail(normalizedEmail);
   if (!user) {
     throw new Error("Invalid email or password");
   }
 
   // Compare entered password with hashed password
   const isPasswordMatch = await bcrypt.compare(password, user.password);
-
   if (!isPasswordMatch) {
     throw new Error("Invalid email or password");
   }

@@ -11,7 +11,6 @@ const createApplication = async (applicationData) => {
     .single();
 
   if (error) throw error;
-
   return data;
 };
 
@@ -23,10 +22,9 @@ const getApplicationById = async (applicationId) => {
     .from("applications")
     .select("*")
     .eq("id", applicationId)
-    .single();
+    .maybeSingle();
 
-  if (error && error.code !== "PGRST116") throw error;
-
+  if (error) throw error;
   return data;
 };
 
@@ -42,38 +40,124 @@ const getApplicationByCandidateAndJob = async (candidateId, jobId) => {
     .maybeSingle();
 
   if (error) throw error;
-
   return data;
 };
 
 /**
- * Get Applications By Candidate
+ * Get Applications By Candidate (enriched with job info)
  */
 const getApplicationsByCandidate = async (candidateId) => {
   const { data, error } = await supabase
     .from("applications")
-    .select("*")
+    .select(`
+      *,
+      jobs (
+        id,
+        title,
+        department,
+        location,
+        employment_type,
+        status,
+        recruiter_id
+      )
+    `)
     .eq("candidate_id", candidateId)
     .order("applied_at", { ascending: false });
 
   if (error) throw error;
-
-  return data;
+  return data || [];
 };
 
 /**
- * Get Applications By Job
+ * Get Applications By Job (enriched with candidate + user email + resume analysis)
  */
 const getApplicationsByJob = async (jobId) => {
-  const { data, error } = await supabase
+  const { data: apps, error } = await supabase
     .from("applications")
-    .select("*")
+    .select(`
+      *,
+      candidates (
+        id,
+        user_id,
+        full_name,
+        phone,
+        college,
+        degree,
+        branch,
+        graduation_year,
+        skills,
+        experience,
+        resume_url,
+        users (
+          id,
+          name,
+          email
+        )
+      ),
+      jobs (
+        id,
+        title,
+        department,
+        location,
+        recruiter_id
+      )
+    `)
     .eq("job_id", jobId)
     .order("applied_at", { ascending: false });
 
   if (error) throw error;
+  return apps || [];
+};
 
-  return data;
+/**
+ * Get All Applications for a Recruiter's Jobs
+ */
+const getApplicationsByRecruiter = async (recruiterId) => {
+  const { data: jobs, error: jobErr } = await supabase
+    .from("jobs")
+    .select("id")
+    .eq("recruiter_id", recruiterId);
+
+  if (jobErr) throw jobErr;
+  if (!jobs || jobs.length === 0) return [];
+
+  const jobIds = jobs.map((j) => j.id);
+  const { data: apps, error } = await supabase
+    .from("applications")
+    .select(`
+      *,
+      candidates (
+        id,
+        user_id,
+        full_name,
+        phone,
+        college,
+        degree,
+        branch,
+        graduation_year,
+        skills,
+        resume_url,
+        users (
+          id,
+          name,
+          email
+        )
+      ),
+      jobs (
+        id,
+        title,
+        department,
+        location,
+        employment_type,
+        status,
+        recruiter_id
+      )
+    `)
+    .in("job_id", jobIds)
+    .order("applied_at", { ascending: false });
+
+  if (error) throw error;
+  return apps || [];
 };
 
 /**
@@ -91,18 +175,18 @@ const updateApplication = async (applicationId, updateData) => {
     .single();
 
   if (error) throw error;
-
   return data;
 };
 
 /**
  * Update Application Status
  */
-const updateApplicationStatus = async (applicationId, status) => {
+const updateApplicationStatus = async (applicationId, status, extra = {}) => {
   const { data, error } = await supabase
     .from("applications")
     .update({
       status,
+      ...extra,
       updated_at: new Date().toISOString(),
     })
     .eq("id", applicationId)
@@ -110,7 +194,6 @@ const updateApplicationStatus = async (applicationId, status) => {
     .single();
 
   if (error) throw error;
-
   return data;
 };
 
@@ -124,7 +207,6 @@ const deleteApplication = async (applicationId) => {
     .eq("id", applicationId);
 
   if (error) throw error;
-
   return true;
 };
 
@@ -134,6 +216,7 @@ module.exports = {
   getApplicationByCandidateAndJob,
   getApplicationsByCandidate,
   getApplicationsByJob,
+  getApplicationsByRecruiter,
   updateApplication,
   updateApplicationStatus,
   deleteApplication,

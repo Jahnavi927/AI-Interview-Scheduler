@@ -1,7 +1,7 @@
 const aiService = require("../services/aiService");
 
 /**
- * @desc Analyze Resume (Phase 1)
+ * @desc Analyze Resume with Gemini AI
  * @route POST /api/ai/analyze-resume
  * @access Private (Candidate)
  */
@@ -11,19 +11,25 @@ const analyzeResume = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Resume text extracted successfully.",
+      message: "Resume analyzed successfully.",
       data: result,
     });
   } catch (error) {
-    console.error("Analyze Resume Error:", error);
+    console.error("Analyze Resume Error:", error.message);
+    const status = error.statusCode || 500;
 
-    return res.status(500).json({
+    return res.status(status).json({
       success: false,
-      message: error.message,
+      message: error.message || "Failed to analyze resume.",
     });
   }
 };
 
+/**
+ * @desc Get Saved Resume Analysis
+ * @route GET /api/ai/analysis
+ * @access Private (Candidate)
+ */
 const getResumeAnalysis = async (req, res) => {
   try {
     const analysis = await aiService.getResumeAnalysis(req.user.id);
@@ -34,11 +40,11 @@ const getResumeAnalysis = async (req, res) => {
       data: analysis,
     });
   } catch (error) {
-    console.error("Get Resume Analysis Error:", error);
+    const status = error.statusCode || 404;
 
-    return res.status(404).json({
+    return res.status(status).json({
       success: false,
-      message: error.message,
+      message: error.message || "Resume analysis not found.",
     });
   }
 };

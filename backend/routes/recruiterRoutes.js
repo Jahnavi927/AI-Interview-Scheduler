@@ -8,6 +8,7 @@ const roleMiddleware = require("../middleware/roleMiddleware");
 const {
   getAllCandidates,
   getCandidateById,
+  getAnalytics,
 } = require("../controllers/recruiterController");
 
 /**
@@ -28,5 +29,12 @@ router.get(
   getCandidateById
 );
 
+
+router.get(
+  "/analytics",
+  authMiddleware,
+  roleMiddleware("recruiter", "admin"),
+  getAnalytics
+);
 
 module.exports = router;

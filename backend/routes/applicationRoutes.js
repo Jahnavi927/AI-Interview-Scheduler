@@ -1,15 +1,10 @@
 const express = require("express");
-
 const router = express.Router();
-
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
-
 const applicationController = require("../controllers/applicationController");
 
-/**
- * Candidate applies for a job
- */
+// Candidate applies for a job
 router.post(
   "/apply",
   authMiddleware,
@@ -17,27 +12,23 @@ router.post(
   applicationController.createApplication
 );
 
-/**
- * Get application by ID
- */
+// Logged-in candidate's applications
 router.get(
-  "/:id",
+  "/my",
   authMiddleware,
-  applicationController.getApplicationById
+  roleMiddleware("candidate"),
+  applicationController.getMyApplications
 );
 
-/**
- * Get all applications of a candidate
- */
+// Recruiter: all applications across their own jobs
 router.get(
-  "/candidate/:candidateId",
+  "/recruiter/all",
   authMiddleware,
-  applicationController.getApplicationsByCandidate
+  roleMiddleware("recruiter", "admin"),
+  applicationController.getRecruiterApplications
 );
 
-/**
- * Get all applications for a job
- */
+// All applications for a specific job
 router.get(
   "/job/:jobId",
   authMiddleware,
@@ -45,9 +36,22 @@ router.get(
   applicationController.getApplicationsByJob
 );
 
-/**
- * Update application
- */
+// All applications of a candidate (ownership checked)
+router.get(
+  "/candidate/:candidateId",
+  authMiddleware,
+  roleMiddleware("candidate", "recruiter", "admin"),
+  applicationController.getApplicationsByCandidate
+);
+
+// Get application by ID (ownership checked)
+router.get(
+  "/:id",
+  authMiddleware,
+  applicationController.getApplicationById
+);
+
+// Candidate updates own application
 router.put(
   "/:id",
   authMiddleware,
@@ -55,9 +59,7 @@ router.put(
   applicationController.updateApplication
 );
 
-/**
- * Update application status
- */
+// Recruiter/Admin updates application status
 router.patch(
   "/:id/status",
   authMiddleware,
@@ -65,9 +67,7 @@ router.patch(
   applicationController.updateApplicationStatus
 );
 
-/**
- * Delete application
- */
+// Delete application (ownership checked)
 router.delete(
   "/:id",
   authMiddleware,

@@ -8,6 +8,7 @@ const roleMiddleware = require("../middleware/roleMiddleware");
 const {
   createJob,
   getAllJobs,
+  getOpenJobs,
   getJobById,
   updateJob,
   closeJob,
@@ -36,13 +37,22 @@ router.get(
 );
 
 /**
+ * @route GET /api/jobs/open
+ * @access Authenticated users (Candidates, Recruiters, Interviewers, Admins)
+ */
+router.get(
+  "/open",
+  authMiddleware,
+  getOpenJobs
+);
+
+/**
  * @route GET /api/jobs/:id
- * @access Recruiter
+ * @access Authenticated users
  */
 router.get(
   "/:id",
   authMiddleware,
-  roleMiddleware("recruiter"),
   getJobById
 );
 

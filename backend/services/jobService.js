@@ -73,17 +73,24 @@ const getAllJobs = async (recruiterId) => {
 };
 
 /**
+ * Get Open Jobs (Candidate / Public browsing)
+ */
+const getOpenJobs = async (filters) => {
+  return await jobRepository.getOpenJobs(filters);
+};
+
+/**
  * Get Job By ID
  */
-const getJobById = async (jobId, recruiterId) => {
+const getJobById = async (jobId, user) => {
   const job = await jobRepository.getJobById(jobId);
 
   if (!job) {
     throw new Error("Job not found");
   }
 
-  // Ownership Check
-  if (job.recruiter_id !== recruiterId) {
+  // Recruiters can only access their own jobs; candidates/interviewers can view Open jobs
+  if (user.role === "recruiter" && job.recruiter_id !== user.id) {
     throw new Error("You are not authorized to perform this action.");
   }
 
@@ -129,6 +136,7 @@ const closeJob = async (jobId, recruiterId) => {
 module.exports = {
   createJob,
   getAllJobs,
+  getOpenJobs,
   getJobById,
   updateJob,
   closeJob,

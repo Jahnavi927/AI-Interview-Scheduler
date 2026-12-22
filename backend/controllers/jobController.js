@@ -66,18 +66,41 @@ const getAllJobs = async (req, res) => {
 };
 
 /**
+ * @desc    Get Open Jobs (Candidate / Public)
+ * @route   GET /api/jobs/open
+ * @access  Private (Any authenticated role)
+ */
+const getOpenJobs = async (req, res) => {
+  try {
+    const jobs = await jobService.getOpenJobs({
+      search: req.query.search,
+      location: req.query.location,
+      employment_type: req.query.employment_type,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Open jobs fetched successfully.",
+      count: jobs.length,
+      data: jobs,
+    });
+  } catch (error) {
+    console.error("Get Open Jobs Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+/**
  * @desc    Get Job By ID
  * @route   GET /api/jobs/:id
- * @access  Private (Recruiter)
+ * @access  Private
  */
 const getJobById = async (req, res) => {
   try {
-    const recruiterId = req.user.id;
-
-    const job = await jobService.getJobById(
-    req.params.id,
-    recruiterId
-);
+    const job = await jobService.getJobById(req.params.id, req.user);
     return res.status(200).json({
       success: true,
       message: "Job fetched successfully.",
@@ -196,6 +219,7 @@ const closeJob = async (req, res) => {
 module.exports = {
   createJob,
   getAllJobs,
+  getOpenJobs,
   getJobById,
   updateJob,
   closeJob,
