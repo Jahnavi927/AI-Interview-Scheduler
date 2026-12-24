@@ -1,13 +1,15 @@
 Wen? — AI-Powered Interview Scheduling Platform
 Smarter Scheduling. Better Hiring.
 
-Wen? is a full-stack recruitment and interview coordination platform designed to bring job management, candidate applications, resume analysis, interview scheduling, interviewer feedback, notifications, and offer management into one application.
+Wen? is a full-stack recruitment and interview coordination application that brings job management, candidate applications, AI-assisted resume analysis, interview scheduling, interviewer feedback, in-app notifications, and offer management into one role-based platform. This README distinguishes implemented source-code capabilities and supplied live-schema facts from workflows that still require end-to-end runtime verification.
 
 The platform has three primary role-based experiences:
 - Candidate Portal — discover open jobs, manage a profile and resume, apply for jobs, track application progress, view interviews, and respond to offers.
 - Recruiter Dashboard — manage jobs and candidates, review applications, schedule and reschedule interviews, review feedback, and manage offers.
 - Interviewer Dashboard — view assigned interviews, update interview status, manage an interviewer profile, and submit feedback.
-Documentation accuracy: This README describes the repository snapshot from which it was prepared. The existence of a route or UI page does not, by itself, prove that every external integration or end-to-end workflow has been tested in a live environment. Items that require runtime verification are identified below.
+Documentation accuracy: Database inventory and foreign-key information in this README are based on user-provided exports from the live Supabase public schema: 13 physical tables, 19 foreign-key relationships, and the interview_details view. Source-code descriptions are based on the uploaded repository snapshot. The existence of a route or UI page does not, by itself, prove that every external integration or end-to-end workflow has been tested in a live environment. Items that require runtime verification are identified below.
+
+Security notice before public deployment: The inspected registration validator currently accepts admin as a self-selected role. Do not deploy this version as a public service until public registration is restricted to non-privileged roles and admin accounts are provisioned through a trusted process. Never commit .env files, API keys, SMTP credentials, JWT secrets, or Supabase service-role keys. See Authentication and access control.
 
 Contents
 - Project overview
@@ -92,7 +94,7 @@ Database	Supabase PostgreSQL	Relational application data
 Database client	Supabase JavaScript client	Backend database and Storage access
 AI	Google Gemini API (@google/genai)	Resume analysis
 Authentication	JSON Web Token (jsonwebtoken)	Stateless API authentication
-Password hashing	bcrypt / bcryptjs dependencies	Password hashing support
+Password hashing	bcryptjs	Password hashing with 10 salt rounds in the inspected authentication service
 Upload handling	Multer	PDF upload handling
 PDF processing	pdf-parse	PDF text extraction
 Email	Nodemailer	SMTP-based email delivery
@@ -308,46 +310,88 @@ Candidate accepts or declines
           v
 Offer response is stored
 Database and migrations
-Database technology
-Wen? uses Supabase PostgreSQL for relational application data. The backend initializes a Supabase client using:
-- SUPABASE_URL
-- SUPABASE_SERVICE_ROLE_KEY
-The repository layer contains queries for the following database resources:
-Resource	Purpose indicated by repository usage
-users	User identity and authentication records
-candidates	Candidate profile records
-interviewers	Interviewer profile records
-jobs	Job postings
-applications	Candidate applications and application status
-interviews	Interview scheduling records
-interview_details	Database view queried for consolidated interview details
-resume_analysis	Stored AI resume-analysis records
-feedback	Interview feedback
-notifications	User notifications
-offers	Hiring offers and candidate responses
-The repository contains an upgrade migration, not a complete initial database schema. Therefore, this list describes resources referenced by the application code and migration; it is not a substitute for a verified ER diagram or complete schema export. Confirm column names, constraints, indexes, and foreign-key relationships in the target Supabase database.
+Database technology and verified inventory
+Wen? uses Supabase PostgreSQL as its relational database. The live Supabase public schema was queried through information_schema and returned:
+- 13 physical tables (BASE TABLE objects).
+- 19 foreign-key relationships in the supplied foreign-key export.
+- 1 view: public.interview_details (a view, not a physical table, so it is not included in the 13-table count).
+The 13 verified physical tables are:
+#	Table	Responsibility
+1	users	User accounts and identity records for application roles.
+2	candidates	Candidate-specific profile information linked to a user.
+3	interviewers	Interviewer-specific profile information linked to a user.
+4	jobs	Recruiter-created job postings and department association.
+5	applications	Candidate applications to jobs and hiring-process status.
+6	interviews	Interview schedule, participants, round, type, status, and related details.
+7	feedback	Interviewer feedback associated with an interviewer.
+8	resume_analysis	AI resume-analysis records associated with candidates.
+9	notifications	User notifications and read status.
+10	offers	Hiring offers and candidate responses.
+11	departments	Reusable department master data.
+12	skills	Reusable skills master data.
+13	job_skills	Junction table linking jobs and skills.
+There is no separate recruiters table in this verified inventory. Recruiter identity is represented through users and the recruiter references in related tables.
+Verified foreign-key relationships
+The supplied Supabase foreign-key export confirms the following 19 relationships:
+Referencing table	Foreign-key column	Referenced table	Referenced column
+applications	decision_by	users	id
+applications	candidate_id	candidates	id
+applications	job_id	jobs	id
+candidates	user_id	users	id
+feedback	interviewer_id	interviewers	id
+interviewers	user_id	users	id
+interviews	interviewer_id	interviewers	id
+interviews	application_id	applications	id
+interviews	recruiter_id	users	id
+job_skills	job_id	jobs	id
+job_skills	skill_id	skills	id
+jobs	recruiter_id	users	id
+jobs	department_id	departments	id
+notifications	user_id	users	id
+offers	application_id	applications	id
+offers	job_id	jobs	id
+offers	candidate_id	candidates	id
+offers	recruiter_id	users	id
+resume_analysis	candidate_id	candidates	id
+These foreign keys establish the referenced relationships. Whether a relationship is strictly one-to-one or one-to-many also depends on unique constraints and other schema rules; those should be checked separately before describing cardinality as guaranteed.
 
-Existing migration: 001_wen_upgrade.sql
-The migration in this repository is labelled as a safe, idempotent product upgrade. It includes:
+A notable many-to-many design is the relationship between jobs and skills. A job can be associated with multiple skills, and a skill can be reused across multiple jobs through job_skills.
+interview_details view
+The live database contains the view public.interview_details. It is not another physical table. It starts from interviews and uses six JOIN references across five joined table names (the users table is joined twice under different aliases). This means the view references six distinct tables in total, including interviews:
+1. applications (interviews.application_id = applications.id)
+2. candidates (applications.candidate_id = candidates.id)
+3. users as cu (candidates.user_id = cu.id) to retrieve candidate email
+4. jobs (applications.job_id = jobs.id)
+5. interviewers (interviews.interviewer_id = interviewers.id)
+6. users as iu (interviewers.user_id = iu.id) to retrieve interviewer name and email
+The view exposes interview identifiers and scheduling details alongside candidate, job, and interviewer information. Its selected fields include candidate ID, name, email, phone and resume URL; job ID, title, department and location; interviewer name and email; and interview round, type, scheduled time, duration, meeting link, location, notes, status, and timestamps.
+
+Example query:
+SELECT *
+FROM public.interview_details;
+The view simplifies dashboard and API queries by making commonly needed interview context available through one database object. It does not duplicate the underlying records; it presents joined data from the source tables.
+
+Schema consistency note: The supplied view definition selects j.department, while the foreign-key export also confirms jobs.department_id → departments.id. The database therefore has a department foreign-key relationship, but the supplied view currently selects the jobs.department column. Check whether both columns exist and whether the view should instead join departments to return the current master-data department name. Do not silently assume they are interchangeable.
+Existing migration and schema provenance
+The repository snapshot used to prepare this README contains backend/migrations/001_wen_upgrade.sql. That file is an upgrade migration, not a complete initial schema/bootstrap migration. It:
 1. Adds nullable company_name to public.jobs.
 2. Adds nullable decision_at and decision_by fields to public.applications.
-3. Replaces the applications_status_check constraint with a hiring lifecycle status allowlist.
+3. Replaces the applications status check constraint with a hiring-lifecycle status allowlist.
 4. Creates public.notifications if it does not exist.
 5. Creates public.offers if it does not exist.
 6. Adds indexes for notification and offer lookups.
 7. Enables Row Level Security on notifications and offers.
 8. Revokes direct table privileges from anon and authenticated, grants access to service_role, and adds restrictive deny-all policies for direct client access.
+The live Supabase inventory confirms that departments, skills, and job_skills exist. However, the uploaded repository snapshot does not include the previously discussed 002_departments_and_skills.sql migration. Keep the live database state and the checked-in migration history distinct: the database has these tables, but the migration needed to reproduce them is not present in that snapshot. Add and version the corresponding migration in the repository so a fresh environment can reproduce the verified schema.
 Migration safety
-Database changes should be treated as controlled migrations rather than ad-hoc edits.
-
-Recommended process:
-1. Inspect the current schema and existing records.
-2. Back up important data before a risky migration.
-3. Write a migration that is safe to run and preserves existing values.
-4. Use explicit casts and deliberate transformations when changing data types.
-5. Validate the migration against a development or staging database.
+Database changes should be managed through versioned migrations rather than undocumented manual edits. Before applying a migration:
+1. Inspect the target schema and existing records.
+2. Back up important data before risky changes.
+3. Write an idempotent or otherwise safely repeatable migration where appropriate.
+4. Preserve existing values and explicitly handle data-type transformations.
+5. Validate against a development or staging database.
 6. Verify row counts, constraints, indexes, and application queries after migration.
-7. Test the affected API and UI workflows before release.
+7. Test affected API and UI workflows.
 For a multi-statement PostgreSQL transaction:
 BEGIN;
 
@@ -355,11 +399,7 @@ BEGIN;
 -- Validate the expected result before committing.
 
 COMMIT;
-If validation fails before the transaction is committed, use:
-ROLLBACK;
-BEGIN starts the transaction. COMMIT makes the transaction's changes permanent. ROLLBACK cancels the uncommitted changes in that transaction. A transaction does not automatically make an unsafe migration safe; the statements and data transformations must still be designed and tested correctly.
-Important schema note
-The uploaded repository snapshot contains backend/migrations/001_wen_upgrade.sql. It does not contain the previously discussed 002_departments_and_skills.sql migration, nor are department and skill routes mounted in backend/server.js in this snapshot. Do not assume that the departments master list, reusable skills master list, or their job associations are part of this snapshot's implemented database/API contract. Add documentation for those only after the corresponding migration, backend endpoints, and frontend integration are present and verified.
+If validation fails before commit, use ROLLBACK; to cancel the uncommitted changes. A transaction does not automatically make an unsafe migration safe; the statements and data transformations must still be designed and tested correctly.
 API reference
 All API routes are mounted under /api. Protected endpoints require:
 Authorization: Bearer <JWT>
@@ -452,7 +492,11 @@ The role middleware checks the authenticated user's role against the roles allow
 - admin
 The frontend also uses protected routes to restrict role-specific pages. Frontend route protection improves the user experience, but backend authorization remains essential because API access must be enforced on the server.
 Password handling
-The backend dependencies include bcrypt and bcryptjs. Verify the active registration/login implementation before documenting the exact hashing package and parameters as a production guarantee. Passwords should be hashed with a suitable password-hashing algorithm and never stored or logged in plaintext.
+The inspected authentication service imports bcryptjs and hashes passwords with 10 salt rounds during registration. Login uses bcrypt.compare() to compare the submitted password with the stored hash. Although both bcrypt and bcryptjs appear in the dependency manifest, the inspected service uses bcryptjs.
+Public registration and privileged roles
+Security issue identified in the inspected source: the registration validation accepts admin as a role, and the registration service uses the submitted role. The frontend registration form displaying only candidate, recruiter, and interviewer options does not prevent a caller from sending an API request directly with role: "admin".
+
+Public registration should allow only candidate, recruiter, and interviewer. Admin accounts should be provisioned through a separate trusted, protected process and must not be self-assigned through the public registration endpoint. Until this is corrected and retested, public admin registration must be treated as a known security issue.
 AI resume analysis
 The backend integrates Google's Gemini API through the @google/genai package.
 
@@ -480,7 +524,7 @@ The backend uses Nodemailer. The mail utility supports either:
 - Gmail transport when no custom SMTP host is configured.
 The mailer contains functions for interview invitations/rescheduling, hiring decision emails, and offer-related emails.
 
-Email delivery is configuration-dependent. If SMTP credentials are not configured, the mail utility can skip delivery; if sending fails, it returns an error result. Therefore, the presence of the email utility does not prove that an email was delivered. Test the configured SMTP provider and inspect the result in the running application.
+Email delivery is configuration-dependent. If SMTP credentials are not configured, the mail utility can skip delivery; if sending fails, it returns an error result. The repository confirms the Nodemailer integration, but live delivery has not been verified as part of this documentation update. Test the configured SMTP provider using the running application and confirm receipt at the intended recipient mailbox. A successful SMTP send response alone does not guarantee inbox placement.
 In-app notifications
 The repository contains notification routes, controller, service, and repository code. Authenticated users can retrieve their notifications and mark one or all as read.
 
@@ -658,21 +702,26 @@ The existing JWT and role middleware are foundations, not a complete production 
 Known limitations and verification checklist
 The following points should be confirmed before describing the system as production-ready:
 - [ ] Verify the full candidate, recruiter, and interviewer workflows end to end.
-- [ ] Verify the initial database schema and publish an accurate ER diagram.
+- [x] Verify the live public-schema table inventory: 13 physical tables.
+- [x] Export and document 19 foreign-key relationships.
+- [x] Obtain the interview_details view definition.
+- [ ] Add the complete reproducible base schema and missing departments/skills migration to version control.
+- [ ] Review the jobs.department versus jobs.department_id / departments consistency and update the view if required.
+- [ ] Publish an ER diagram based on the complete schema, including primary keys, unique constraints, and cardinalities.
 - [ ] Verify all database constraints and ownership checks.
 - [ ] Verify resume upload, signed URL expiry, and access permissions.
 - [ ] Verify Gemini behaviour, failure handling, and analysis persistence.
-- [ ] Verify SMTP delivery with the actual configured provider.
+- [ ] Test SMTP delivery with the actual configured provider and confirm receipt at intended mailboxes.
 - [ ] Verify interview conflict/availability rules and time-zone handling.
 - [ ] Add automated unit, API integration, and frontend tests.
-- [ ] Review role assignment during registration and privileged account provisioning.
+- [ ] Restrict public registration to candidate, recruiter, and interviewer; provision admin accounts through a trusted protected process.
 - [ ] Add production logging, monitoring, backups, and deployment configuration.
 - [ ] Review performance under realistic data volumes and concurrent usage.
 Snapshot-specific notes
 - The backend route files include candidate, recruiter, interviewer, job, application, interview, feedback, notification, offer, and AI route groups.
 - The frontend route configuration includes role-specific candidate, recruiter, and interviewer pages.
-- The only migration file present in this repository snapshot is 001_wen_upgrade.sql.
-- Department and reusable skills endpoints/migration discussed during development are not present in this snapshot. Document them as implemented only after adding and verifying the relevant code and migration.
+- The uploaded repository snapshot contains 001_wen_upgrade.sql, while the live Supabase database has 13 tables including departments, skills, and job_skills. The migration history in the snapshot is therefore not sufficient to recreate the complete live schema from scratch.
+- The supplied database exports confirm the department and skills tables and their foreign-key relationships. They do not, by themselves, verify the corresponding API endpoints or frontend integration; document those as implemented only after checking the current source and testing the workflows.
 - No automated test suite is defined in the package scripts shown in this snapshot. Postman/manual verification is therefore important, and automated coverage remains a recommended improvement.
 Roadmap
 Potential next steps, subject to implementation and prioritization:
