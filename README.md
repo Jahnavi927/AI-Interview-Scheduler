@@ -1,159 +1,690 @@
-# Wen? — AI-Powered Interview Scheduling Platform
+Wen? — AI-Powered Interview Scheduling Platform
+Smarter Scheduling. Better Hiring.
 
-**Smarter Scheduling. Better Hiring.**
+Wen? is a full-stack recruitment and interview coordination platform designed to bring job management, candidate applications, resume analysis, interview scheduling, interviewer feedback, notifications, and offer management into one application.
 
-Wen? is a full-stack recruitment management platform designed to simplify interview coordination and streamline the hiring workflow. It brings candidate management, job applications, interview scheduling, and AI-powered resume analysis into a centralized system.
+The platform has three primary role-based experiences:
+- Candidate Portal — discover open jobs, manage a profile and resume, apply for jobs, track application progress, view interviews, and respond to offers.
+- Recruiter Dashboard — manage jobs and candidates, review applications, schedule and reschedule interviews, review feedback, and manage offers.
+- Interviewer Dashboard — view assigned interviews, update interview status, manage an interviewer profile, and submit feedback.
+Documentation accuracy: This README describes the repository snapshot from which it was prepared. The existence of a route or UI page does not, by itself, prove that every external integration or end-to-end workflow has been tested in a live environment. Items that require runtime verification are identified below.
 
-## Overview
+Contents
+- Project overview
+- Features by role
+- Technology stack
+- Architecture
+- Repository structure
+- Application workflows
+- Database and migrations
+- API reference
+- Authentication and access control
+- AI resume analysis
+- Resume storage
+- Email and notifications
+- Local setup
+- Environment configuration
+- Running the application
+- Testing
+- Engineering practices and production-readiness
+- Known limitations and verification checklist
+- Roadmap
+Project overview
+Recruitment involves several connected activities: publishing a job, receiving applications, reviewing candidate information, arranging interviews, collecting interviewer feedback, and communicating hiring decisions. When these activities are handled through disconnected tools, recruiters and candidates can lose visibility into the process.
 
-Traditional recruitment processes often involve fragmented communication, manual resume screening, and time-consuming interview coordination.
+Wen? is designed to connect these activities through a single application backed by a REST API and a relational database.
+Project goals
+1. Provide separate, role-aware workspaces for candidates, recruiters, and interviewers.
+2. Keep job, application, interview, feedback, and offer information connected.
+3. Support AI-assisted resume analysis to help recruiters review candidate information.
+4. Coordinate interview scheduling and rescheduling.
+5. Notify relevant participants about interview and hiring updates.
+6. Keep the codebase structured so that features can be maintained and extended incrementally.
+Features by role
+Candidate Portal
+The frontend contains candidate pages for:
+- Candidate overview.
+- Browsing open jobs and viewing job details.
+- Applying for jobs.
+- Viewing submitted applications and withdrawing an application.
+- Managing candidate profile information.
+- Uploading a PDF resume and retrieving a temporary signed resume URL.
+- Triggering AI resume analysis and viewing the saved analysis.
+- Viewing scheduled interviews.
+- Viewing offers and responding to an offer.
+Recruiter Dashboard
+The frontend contains recruiter pages for:
+- Recruiter overview and analytics.
+- Creating, listing, updating, and closing job postings.
+- Reviewing applications.
+- Viewing candidate information.
+- Viewing the interviewer directory.
+- Scheduling and rescheduling interviews.
+- Updating interview status.
+- Reviewing interview feedback.
+- Creating and viewing offers.
+- Viewing notifications.
+Interviewer Dashboard
+The frontend contains interviewer pages for:
+- Interviewer overview.
+- Viewing assigned interviews.
+- Updating interview status.
+- Submitting and viewing feedback.
+- Viewing and updating interviewer profile information.
+Shared capabilities
+- Registration and login.
+- JWT-based authenticated API requests.
+- Role-based route protection in the frontend and role checks in the backend.
+- Centralized Axios configuration.
+- Notification retrieval and read-status updates.
+- Relational data persistence through Supabase PostgreSQL.
+Technology stack
+Layer	Technology	Purpose
+Frontend	React 19	Component-based user interface
+Frontend tooling	Vite	Development server and production build
+Styling	Tailwind CSS 4	Utility-first styling
+Routing	React Router 7	Client-side navigation and protected routes
+HTTP client	Axios	Frontend-to-backend API communication
+Calendar	FullCalendar React, DayGrid, TimeGrid	Calendar-oriented interview presentation
+Backend runtime	Node.js	JavaScript server runtime
+Backend framework	Express 5	REST API and middleware
+Database	Supabase PostgreSQL	Relational application data
+Database client	Supabase JavaScript client	Backend database and Storage access
+AI	Google Gemini API (@google/genai)	Resume analysis
+Authentication	JSON Web Token (jsonwebtoken)	Stateless API authentication
+Password hashing	bcrypt / bcryptjs dependencies	Password hashing support
+Upload handling	Multer	PDF upload handling
+PDF processing	pdf-parse	PDF text extraction
+Email	Nodemailer	SMTP-based email delivery
+Validation	express-validator	Request validation
+API testing	Postman	Manual API testing
+Version control	Git and GitHub	Source history and collaboration
+Architecture
+Wen? uses a React frontend and an Express backend. The backend is organized into layers that separate HTTP handling, business logic, and database access.
+High-level architecture
+Candidate / Recruiter / Interviewer
+                 |
+                 v
+        React + Vite Frontend
+                 |
+          Axios HTTP Client
+                 |
+          Express REST API
+                 |
+       Authentication Middleware
+                 |
+       Role Authorization Middleware
+                 |
+               Routes
+                 |
+             Controllers
+                 |
+              Services
+                 |
+            Repositories
+                 |
+        Supabase PostgreSQL
+                 |
+       Supabase Storage (resumes)
 
-Wen? aims to address these challenges by providing a centralized platform that helps recruiters manage candidate information, evaluate applications, and coordinate interviews more efficiently.
-
-## Core Features
-
-- **Authentication & Authorization** — Secure user authentication with role-based access.
-- **Candidate Management** — Organize and manage candidate profiles and information.
-- **Job Management** — Create and manage job openings.
-- **Application Management** — Track candidate applications throughout the recruitment process.
-- **AI Resume Analysis** — Extract resume information, identify relevant skills, and generate structured candidate insights using Google's Gemini API.
-- **Interview Scheduling** — Create, manage, update, and reschedule interview appointments.
-- **Email Notifications** — SMTP-based email infrastructure for interview-related communication.
-
-## Technology Stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | React, Vite, Tailwind CSS |
-| Backend | Node.js, Express.js |
-| Database | Supabase PostgreSQL |
-| AI Integration | Google Gemini API |
-| Authentication | JWT, bcrypt |
-| Email Service | Nodemailer, Gmail SMTP |
-| API Testing | Postman |
-| Version Control | Git, GitHub |
-
-## System Architecture
-
-The backend follows a layered architecture to maintain separation of concerns and improve maintainability.
-
-**Request Flow:**
-
-`Client → Routes → Controllers → Services → Repositories → Supabase`
-
-- **Routes:** Define API endpoints.
-- **Controllers:** Handle incoming requests and outgoing responses.
-- **Services:** Contain application logic and business rules.
-- **Repositories:** Manage database operations.
-- **Database:** Stores application and recruitment data.
-
-## Project Structure
-
-```text
-Wen/
+External integrations:
+  Express backend --> Google Gemini API
+  Express backend --> SMTP server through Nodemailer
+Backend request flow
+Client → Route → Middleware → Controller → Service → Repository → Supabase
+Layer	Responsibility
+Routes	Define URL paths, HTTP methods, and middleware chains.
+Middleware	Verify JWTs, enforce role access, and process uploads.
+Controllers	Read request data, call services, and return HTTP responses.
+Services	Apply business rules and coordinate application workflows.
+Repositories	Encapsulate Supabase database queries.
+External utilities	Provide integrations for Gemini, PDF parsing, Storage, and email.
+Frontend organization
+The frontend separates:
+- pages/ — screens grouped by authentication and user role.
+- components/ — shared interface elements.
+- layouts/ — shared authentication and dashboard layouts.
+- context/ — authentication state.
+- routes/ — route definitions and protected-route logic.
+- services/ — API functions grouped by domain.
+- services/api.js — shared Axios instance, base URL, JWT header injection, and common error-message extraction.
+The central Axios instance uses VITE_API_URL when configured and otherwise uses /api. The Vite development server proxies /api requests to http://localhost:5000.
+Repository structure
+AI-Interview-Scheduler/
 ├── backend/
 │   ├── ai/
+│   │   └── prompts.js
 │   ├── config/
+│   │   ├── db.js
+│   │   ├── jwt.js
+│   │   └── supabase.js
 │   ├── controllers/
+│   │   ├── aiController.js
+│   │   ├── applicationController.js
+│   │   ├── authController.js
+│   │   ├── candidateController.js
+│   │   ├── feedbackController.js
+│   │   ├── interviewController.js
+│   │   ├── interviewerController.js
+│   │   ├── jobController.js
+│   │   ├── notificationController.js
+│   │   ├── offerController.js
+│   │   └── recruiterController.js
 │   ├── middleware/
+│   │   ├── authMiddleware.js
+│   │   ├── roleMiddleware.js
+│   │   └── uploadMiddleware.js
+│   ├── migrations/
+│   │   └── 001_wen_upgrade.sql
 │   ├── repositories/
 │   ├── routes/
 │   ├── services/
-│   ├── templates/
-│   ├── uploads/
+│   ├── utils/
+│   │   ├── gemini.js
+│   │   ├── generateToken.js
+│   │   ├── mailer.js
+│   │   ├── pdfParser.js
+│   │   └── supabaseStorage.js
 │   ├── validations/
+│   ├── package.json
 │   └── server.js
-│
 ├── frontend/
-│
+│   ├── public/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   │   ├── auth/
+│   │   │   ├── candidate/
+│   │   │   ├── recruiter/
+│   │   │   └── interviewer/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+├── package.json
 └── README.md
-```
+The repository also contains a root testPdf.js and a root package manifest. The primary application dependencies and scripts are defined separately in backend/package.json and frontend/package.json.
+Application workflows
+1. Candidate application workflow
+Candidate registers / logs in
+          |
+          v
+Completes profile and uploads resume
+          |
+          v
+Browses open jobs
+          |
+          v
+Submits an application
+          |
+          v
+Recruiter reviews application
+          |
+          v
+Application status is updated
+          |
+          v
+Candidate tracks application progress
+2. AI resume analysis workflow
+Candidate uploads PDF resume
+          |
+          v
+Multer validates and receives the file
+          |
+          v
+Resume is stored in Supabase Storage
+          |
+          v
+Backend obtains resume content
+          |
+          v
+PDF text extraction
+          |
+          v
+Gemini API analysis
+          |
+          v
+Structured analysis is persisted
+          |
+          v
+Candidate / recruiter can use available insights
+The exact analysis fields and scoring behaviour should be checked against the current AI prompt, service, controller, and database records before being treated as a fixed public contract.
+3. Recruiter interview scheduling workflow
+Recruiter reviews an application
+          |
+          v
+Selects candidate and interviewer
+          |
+          v
+Submits interview details
+          |
+          v
+Backend validates scheduling request
+          |
+          v
+Interview record is saved
+          |
+          v
+Email notification is attempted
+          |
+          v
+Interview appears in relevant role views
+The interview service should be treated as the source of truth for scheduling rules. Validate actual runtime behaviour for duplicate rounds, interviewer availability, date/time handling, and notification delivery.
+4. Interviewer feedback workflow
+Interviewer signs in
+          |
+          v
+Views assigned interviews
+          |
+          v
+Updates interview status
+          |
+          v
+Submits feedback
+          |
+          v
+Feedback is stored
+          |
+          v
+Recruiter can retrieve feedback for the interview
+5. Offer workflow
+Recruiter creates an offer for an application
+          |
+          v
+Offer is stored
+          |
+          v
+Candidate views the offer
+          |
+          v
+Candidate accepts or declines
+          |
+          v
+Offer response is stored
+Database and migrations
+Database technology
+Wen? uses Supabase PostgreSQL for relational application data. The backend initializes a Supabase client using:
+- SUPABASE_URL
+- SUPABASE_SERVICE_ROLE_KEY
+The repository layer contains queries for the following database resources:
+Resource	Purpose indicated by repository usage
+users	User identity and authentication records
+candidates	Candidate profile records
+interviewers	Interviewer profile records
+jobs	Job postings
+applications	Candidate applications and application status
+interviews	Interview scheduling records
+interview_details	Database view queried for consolidated interview details
+resume_analysis	Stored AI resume-analysis records
+feedback	Interview feedback
+notifications	User notifications
+offers	Hiring offers and candidate responses
+The repository contains an upgrade migration, not a complete initial database schema. Therefore, this list describes resources referenced by the application code and migration; it is not a substitute for a verified ER diagram or complete schema export. Confirm column names, constraints, indexes, and foreign-key relationships in the target Supabase database.
 
-## Getting Started
+Existing migration: 001_wen_upgrade.sql
+The migration in this repository is labelled as a safe, idempotent product upgrade. It includes:
+1. Adds nullable company_name to public.jobs.
+2. Adds nullable decision_at and decision_by fields to public.applications.
+3. Replaces the applications_status_check constraint with a hiring lifecycle status allowlist.
+4. Creates public.notifications if it does not exist.
+5. Creates public.offers if it does not exist.
+6. Adds indexes for notification and offer lookups.
+7. Enables Row Level Security on notifications and offers.
+8. Revokes direct table privileges from anon and authenticated, grants access to service_role, and adds restrictive deny-all policies for direct client access.
+Migration safety
+Database changes should be treated as controlled migrations rather than ad-hoc edits.
 
-### Prerequisites
+Recommended process:
+1. Inspect the current schema and existing records.
+2. Back up important data before a risky migration.
+3. Write a migration that is safe to run and preserves existing values.
+4. Use explicit casts and deliberate transformations when changing data types.
+5. Validate the migration against a development or staging database.
+6. Verify row counts, constraints, indexes, and application queries after migration.
+7. Test the affected API and UI workflows before release.
+For a multi-statement PostgreSQL transaction:
+BEGIN;
 
-- Node.js and npm
-- Supabase account
-- Google AI Studio API key
-- Gmail account with an App Password (for SMTP)
+-- Apply related schema or data changes here.
+-- Validate the expected result before committing.
 
-### 1. Clone the Repository
+COMMIT;
+If validation fails before the transaction is committed, use:
+ROLLBACK;
+BEGIN starts the transaction. COMMIT makes the transaction's changes permanent. ROLLBACK cancels the uncommitted changes in that transaction. A transaction does not automatically make an unsafe migration safe; the statements and data transformations must still be designed and tested correctly.
+Important schema note
+The uploaded repository snapshot contains backend/migrations/001_wen_upgrade.sql. It does not contain the previously discussed 002_departments_and_skills.sql migration, nor are department and skill routes mounted in backend/server.js in this snapshot. Do not assume that the departments master list, reusable skills master list, or their job associations are part of this snapshot's implemented database/API contract. Add documentation for those only after the corresponding migration, backend endpoints, and frontend integration are present and verified.
+API reference
+All API routes are mounted under /api. Protected endpoints require:
+Authorization: Bearer <JWT>
+The tables below are derived from the route files in this repository snapshot. Request bodies and response shapes should be checked in the corresponding controllers and services.
+Authentication — /api/auth
+Method	Endpoint	Access	Purpose
+POST	/api/auth/register	Public	Register a user
+POST	/api/auth/login	Public	Authenticate a user
+GET	/api/auth/profile	Authenticated	Get the logged-in user's profile
+GET	/api/auth/candidate-dashboard	Candidate	Candidate access test endpoint
+GET	/api/auth/recruiter-dashboard	Recruiter	Recruiter access test endpoint
+GET	/api/auth/admin-dashboard	Admin	Admin access test endpoint
+Candidate — /api/candidate
+Method	Endpoint	Access	Purpose
+GET	/api/candidate/profile	Candidate	Get candidate profile
+PUT	/api/candidate/profile	Candidate	Update candidate profile
+POST	/api/candidate/resume	Candidate	Upload a PDF resume (resume multipart field)
+GET	/api/candidate/resume	Candidate	Retrieve a signed resume URL
+POST	/api/candidate/test-ai	Candidate	Temporary Gemini test endpoint
+AI — /api/ai
+Method	Endpoint	Access	Purpose
+POST	/api/ai/analyze-resume	Candidate	Trigger resume analysis
+GET	/api/ai/analysis	Candidate	Retrieve resume analysis
+Jobs — /api/jobs
+Method	Endpoint	Access	Purpose
+POST	/api/jobs	Recruiter	Create a job
+GET	/api/jobs	Recruiter	List recruiter's jobs
+GET	/api/jobs/open	Authenticated	List open jobs
+GET	/api/jobs/:id	Authenticated	Retrieve a job
+PUT	/api/jobs/:id	Recruiter	Update a job
+DELETE	/api/jobs/:id	Recruiter	Close a job
+Applications — /api/applications
+Method	Endpoint	Access	Purpose
+POST	/api/applications/apply	Candidate	Apply for a job
+GET	/api/applications/my	Candidate	List own applications
+GET	/api/applications/recruiter/all	Recruiter / Admin	List applications for recruiter's jobs
+GET	/api/applications/job/:jobId	Recruiter / Admin	List applications for a job
+GET	/api/applications/candidate/:candidateId	Candidate / Recruiter / Admin	List applications for a candidate; ownership is checked in application logic
+GET	/api/applications/:id	Authenticated	Retrieve an application; ownership is checked in application logic
+PUT	/api/applications/:id	Candidate	Update own application
+PATCH	/api/applications/:id/status	Recruiter / Admin	Update application status
+DELETE	/api/applications/:id	Candidate / Admin	Delete an application; ownership is checked in application logic
+Recruiter — /api/recruiter
+Method	Endpoint	Access	Purpose
+GET	/api/recruiter/candidates	Recruiter	List candidates
+GET	/api/recruiter/candidate/:id	Recruiter	Retrieve a candidate
+GET	/api/recruiter/analytics	Recruiter / Admin	Retrieve recruiter analytics
+Interviewers — /api/interviewers
+Method	Endpoint	Access	Purpose
+GET	/api/interviewers	Recruiter / Admin	List interviewers
+GET	/api/interviewers/profile	Interviewer	Get own interviewer profile
+PUT	/api/interviewers/profile	Interviewer	Update own interviewer profile
+Interviews — /api/interviews
+Method	Endpoint	Access	Purpose
+POST	/api/interviews	Recruiter / Admin	Schedule an interview
+GET	/api/interviews/recruiter	Recruiter / Admin	List interviews scheduled by recruiter
+GET	/api/interviews/candidate	Candidate	List candidate interviews
+GET	/api/interviews/interviewer	Interviewer	List assigned interviews
+PUT	/api/interviews/:id/reschedule	Recruiter / Admin	Reschedule an interview
+PATCH	/api/interviews/:id/status	Recruiter / Interviewer / Admin	Update interview status
+Feedback — /api/feedback
+Method	Endpoint	Access	Purpose
+POST	/api/feedback	Interviewer	Submit or update interview feedback
+GET	/api/feedback/my	Interviewer	List own feedback
+GET	/api/feedback/interview/:interviewId	Recruiter / Interviewer / Admin	Retrieve feedback for an interview
+Notifications — /api/notifications
+Method	Endpoint	Access	Purpose
+GET	/api/notifications	Authenticated	List own notifications
+PATCH	/api/notifications/read-all	Authenticated	Mark all notifications as read
+PATCH	/api/notifications/:id/read	Authenticated	Mark one notification as read
+Offers — /api/offers
+Method	Endpoint	Access	Purpose
+POST	/api/offers	Recruiter / Admin	Create an offer
+GET	/api/offers/recruiter	Recruiter / Admin	List recruiter offers
+GET	/api/offers/candidate	Candidate	List candidate offers
+PATCH	/api/offers/:id/respond	Candidate	Accept or decline an offer
+Authentication and access control
+JWT authentication
+The backend authentication middleware:
+1. Reads the Authorization request header.
+2. Requires the Bearer token format.
+3. Verifies the token using JWT_SECRET.
+4. Attaches the decoded user information to req.user.
+5. Returns HTTP 401 when the token is missing, invalid, or expired.
+Role-based authorization
+The role middleware checks the authenticated user's role against the roles allowed by a route. The route definitions use roles including:
+- candidate
+- recruiter
+- interviewer
+- admin
+The frontend also uses protected routes to restrict role-specific pages. Frontend route protection improves the user experience, but backend authorization remains essential because API access must be enforced on the server.
+Password handling
+The backend dependencies include bcrypt and bcryptjs. Verify the active registration/login implementation before documenting the exact hashing package and parameters as a production guarantee. Passwords should be hashed with a suitable password-hashing algorithm and never stored or logged in plaintext.
+AI resume analysis
+The backend integrates Google's Gemini API through the @google/genai package.
 
-```bash
+The AI integration is organized around:
+- backend/ai/prompts.js — analysis prompt definitions.
+- backend/utils/gemini.js — Gemini client initialization.
+- backend/services/aiService.js — AI-related application logic.
+- backend/controllers/aiController.js — HTTP handling.
+- backend/repositories/aiRepository.js — persistence of resume-analysis records.
+The candidate-facing API exposes endpoints to trigger analysis and retrieve saved analysis.
+
+AI-generated results should be treated as decision-support information. Recruiters should review the original resume and evaluate candidates using consistent, job-relevant criteria rather than relying exclusively on an AI score or recommendation.
+Resume storage
+Resume uploads use Multer memory storage and accept PDF files only. The configured maximum file size is 5 MB.
+
+The backend Storage utility uploads resume files to the Supabase Storage bucket named:
+resume-files
+The utility stores files under a resumes/ path and generates a signed URL with a 60-second validity period when retrieving a resume.
+
+Before using the resume workflow, create/configure the expected Storage bucket in Supabase and verify its access configuration.
+Email and notifications
+Email delivery
+The backend uses Nodemailer. The mail utility supports either:
+- A custom SMTP host using SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS (or the corresponding EMAIL_USER / EMAIL_PASS values), or
+- Gmail transport when no custom SMTP host is configured.
+The mailer contains functions for interview invitations/rescheduling, hiring decision emails, and offer-related emails.
+
+Email delivery is configuration-dependent. If SMTP credentials are not configured, the mail utility can skip delivery; if sending fails, it returns an error result. Therefore, the presence of the email utility does not prove that an email was delivered. Test the configured SMTP provider and inspect the result in the running application.
+In-app notifications
+The repository contains notification routes, controller, service, and repository code. Authenticated users can retrieve their notifications and mark one or all as read.
+
+The upgrade migration creates the notifications table and adds a user/time index.
+Local setup
+Prerequisites
+- Node.js and npm.
+- A Supabase project with the required application schema.
+- A Google Gemini API key.
+- An SMTP provider if email delivery is required.
+- Git.
+1. Clone the repository
 git clone <YOUR_REPOSITORY_URL>
-cd Wen
-```
-
-### 2. Configure the Backend
-
-```bash
+cd AI-Interview-Scheduler
+Replace <YOUR_REPOSITORY_URL> with the actual repository URL.
+2. Install backend dependencies
 cd backend
 npm install
-```
+3. Configure backend environment variables
+Create backend/.env and add the variables listed in Environment configuration.
 
-Create a `.env` file in the backend directory:
-
-```env
-PORT=5000
-JWT_SECRET=your_jwt_secret
-SUPABASE_URL=your_supabase_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-GEMINI_API_KEY=your_gemini_api_key
-EMAIL_USER=your_email
-EMAIL_PASS=your_email_app_password
-EMAIL_FROM=your_email
-```
-
-### 3. Start the Backend
-
-```bash
-npm run dev
-```
-
-The API runs locally at:
-
-`http://localhost:5000`
-
-### 4. Run the Frontend
-
-Once the frontend setup is available:
-
-```bash
+Do not commit this file.
+4. Configure the database
+- Create or connect the Supabase project.
+- Confirm that the base application schema exists.
+- Confirm the tables and view referenced by the backend repositories.
+- Configure the resume-files Storage bucket.
+- Review backend/migrations/001_wen_upgrade.sql before applying it.
+- Run the migration in the intended Supabase environment and verify its result.
+Important: The repository snapshot includes an upgrade migration, not a complete database bootstrap schema. A new Supabase project may require the original base schema before the upgrade migration can run successfully.
+5. Install frontend dependencies
+Open a second terminal:
 cd frontend
 npm install
+6. Start the backend
+From the backend directory:
 npm run dev
-```
+The backend defaults to:
+http://localhost:5000
+The root health-check endpoint is:
+GET /
+Expected response shape:
+{
+  "success": true,
+  "message": "🚀 AI Interview Scheduler API Running"
+}
+7. Start the frontend
+From the frontend directory:
+npm run dev
+Vite is configured to use port 5173 and proxy /api requests to http://localhost:5000.
 
-## Development Status
+Open:
+http://localhost:5173
+Environment configuration
+Create backend/.env:
+# Backend
+PORT=5000
+JWT_SECRET=replace_with_a_long_random_secret
 
-Wen? is under active development.
+# Supabase
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 
-| Component | Status |
-|---|---|
-| Backend Foundation & Authentication | Implemented |
-| Candidate & Recruiter Management | Implemented |
-| Job Management | Implemented |
-| Application Management | Implemented |
-| Interview Scheduling APIs | Implemented |
-| AI Resume Analysis | Implemented |
-| Email Infrastructure | Implemented |
-| Interview Invitation Workflow | Integration and end-to-end testing in progress |
-| Frontend Development | In progress |
-| Deployment | Planned |
+# Gemini
+GEMINI_API_KEY=your_gemini_api_key
 
-## Security
+# Email: use EMAIL_USER / EMAIL_PASS or SMTP_USER / SMTP_PASS
+EMAIL_USER=your_smtp_username
+EMAIL_PASS=your_smtp_password_or_app_password
+EMAIL_FROM=your_sender_address
 
-- Environment variables are used for sensitive configuration.
-- API credentials and secrets should never be committed to version control.
-- Authentication uses JWT.
-- Passwords are hashed using bcrypt.
+# Optional custom SMTP configuration
+SMTP_HOST=your_smtp_host
+SMTP_PORT=587
+SMTP_USER=your_smtp_username
+SMTP_PASS=your_smtp_password
 
-Ensure `.env`, uploaded private files, and other sensitive configuration are excluded through `.gitignore`.
+Optional frontend environment configuration:
+VITE_API_URL=/api
+For a different backend host, set VITE_API_URL to the appropriate API base URL.
+Environment variable notes
+- The current backend Supabase client uses SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+- Treat the Supabase service-role key as a privileged server-side secret. Never expose it in frontend variables or browser code.
+- JWT_SECRET must be strong and private.
+- GEMINI_API_KEY must remain server-side.
+- SMTP variables are only required when email delivery is enabled.
+- Never commit real credentials to Git.
+Running the application
+The backend scripts are:
+Command	Description
+npm run dev	Starts the Express server with Nodemon
+npm start	Starts the Express server with Node.js
+Run these commands from backend/.
 
-## Project Objective
+The frontend scripts are:
+Command	Description
+npm run dev	Starts the Vite development server
+npm run build	Builds the frontend for production
+npm run preview	Previews the production build locally
+npm run lint	Runs Oxlint
+Run these commands from frontend/.
+Testing
+API testing with Postman
+1. Start the backend.
+2. Test GET http://localhost:5000/.
+3. Register a test account using POST /api/auth/register.
+4. Log in using POST /api/auth/login.
+5. Copy the returned JWT.
+6. For protected endpoints, add:
+Authorization: Bearer <JWT>
+7. Test endpoints using accounts with the appropriate roles.
+8. Verify both the HTTP response and the corresponding database changes in Supabase.
+Suggested workflow test matrix
+Area	Suggested test
+Authentication	Register, login, retrieve profile, invalid token
+Authorization	Attempt a role-restricted endpoint with the wrong role
+Candidate profile	Retrieve and update candidate profile
+Resume	Upload a valid PDF, reject a non-PDF, test the size limit, retrieve signed URL
+AI analysis	Trigger analysis and retrieve saved analysis; test provider errors
+Jobs	Create, list, retrieve, update, and close a job
+Applications	Apply, list, update status, withdraw/delete according to permissions
+Interviews	Schedule, list by role, reschedule, and update status
+Feedback	Submit feedback and retrieve it by interviewer/interview
+Notifications	Retrieve notifications and mark one/all as read
+Offers	Create an offer, retrieve it, and submit candidate response
+Email	Test SMTP configuration and verify actual recipient delivery
+Frontend verification
+- Test login and registration.
+- Confirm each role is redirected to the correct dashboard.
+- Confirm protected routes reject users with the wrong role.
+- Test loading, empty, success, and error states.
+- Verify API requests and responses in the browser's Network panel.
+- Verify that changes made in the UI persist in Supabase and appear after refresh.
+Engineering practices and production-readiness
+The project should evolve through small, reviewable changes. AI coding agents can help inspect code and suggest implementations, but generated changes must be reviewed and tested.
+Database changes
+- Use versioned migration files.
+- Preserve existing records when changing schema or data types.
+- Plan data transformations explicitly; do not assume existing values can be cast safely.
+- Use transactions where appropriate.
+- Validate constraints, indexes, row counts, and application queries after migration.
+- Keep migration scripts and application code compatible during rollout where possible.
+Reusable frontend components
+- Extract repeated UI patterns into shared components.
+- Keep components focused on one responsibility.
+- Reuse form controls and selection components where their behaviour is genuinely shared.
+- Keep API calls in service modules rather than scattering request logic across pages.
+- Handle loading, error, and empty states consistently.
+API evolution
+- Treat request and response formats as contracts between frontend and backend.
+- Before changing an endpoint, search for every frontend and backend consumer.
+- Prefer backward-compatible changes when possible.
+- Validate inputs at the API boundary.
+- Test the endpoint and all affected workflows after a change.
+- Keep API error responses predictable.
+Scalability and maintainability
+- Keep controllers thin and business rules in services.
+- Keep database access in repositories.
+- Add indexes based on actual query patterns and measured performance.
+- Avoid unnecessary duplicate requests and repeated expensive computations.
+- Add automated tests for critical business rules and integration paths.
+- Use structured logging and monitoring before production deployment.
+- Separate development, staging, and production configuration.
+Security work still required before production
+The existing JWT and role middleware are foundations, not a complete production security review. Before deployment, review:
+- Registration permissions and whether users can self-assign privileged roles.
+- Input validation and output encoding.
+- Authorization and ownership checks for every resource.
+- Rate limiting and abuse protection.
+- CORS and secure HTTP configuration.
+- Secret rotation and secure deployment-time secret storage.
+- File upload validation and storage access.
+- Database permissions and Row Level Security strategy.
+- Audit logging, error handling, and dependency updates.
+Known limitations and verification checklist
+The following points should be confirmed before describing the system as production-ready:
+- [ ] Verify the full candidate, recruiter, and interviewer workflows end to end.
+- [ ] Verify the initial database schema and publish an accurate ER diagram.
+- [ ] Verify all database constraints and ownership checks.
+- [ ] Verify resume upload, signed URL expiry, and access permissions.
+- [ ] Verify Gemini behaviour, failure handling, and analysis persistence.
+- [ ] Verify SMTP delivery with the actual configured provider.
+- [ ] Verify interview conflict/availability rules and time-zone handling.
+- [ ] Add automated unit, API integration, and frontend tests.
+- [ ] Review role assignment during registration and privileged account provisioning.
+- [ ] Add production logging, monitoring, backups, and deployment configuration.
+- [ ] Review performance under realistic data volumes and concurrent usage.
+Snapshot-specific notes
+- The backend route files include candidate, recruiter, interviewer, job, application, interview, feedback, notification, offer, and AI route groups.
+- The frontend route configuration includes role-specific candidate, recruiter, and interviewer pages.
+- The only migration file present in this repository snapshot is 001_wen_upgrade.sql.
+- Department and reusable skills endpoints/migration discussed during development are not present in this snapshot. Document them as implemented only after adding and verifying the relevant code and migration.
+- No automated test suite is defined in the package scripts shown in this snapshot. Postman/manual verification is therefore important, and automated coverage remains a recommended improvement.
+Roadmap
+Potential next steps, subject to implementation and prioritization:
+1. Complete and verify all three role-based workflows.
+2. Establish a complete, versioned database schema and ER diagram.
+3. Add reusable master-data management for departments and skills, with backward-compatible migration of existing job data.
+4. Improve reusable frontend components and form validation.
+5. Add automated backend and frontend tests.
+6. Strengthen security and authorization checks.
+7. Add observability, performance testing, and production deployment automation.
+8. Establish a release process with staging validation and rollback planning.
+Project objective
+Wen? aims to make recruitment coordination more organized by connecting candidates, recruiters, and interviewers through shared workflows, structured data, AI-assisted resume insights, and interview scheduling.
 
-The goal of Wen? is to build a structured, intelligent, and efficient recruitment workflow that reduces manual coordination and supports better hiring decisions.
-
-**Wen? — Smarter Scheduling. Better Hiring.**
+Wen? — Smarter Scheduling. Better Hiring.
